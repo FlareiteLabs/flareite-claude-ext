@@ -282,6 +282,7 @@ impl Extension for ClaudeCode {
         self.context_changed();
       }
       Event::FolderChanged => {
+        self.put_away_chats();
         // A folder opened, or was trusted: chats waiting for it start.
         let waiting: Vec<String> = self
           .chats
@@ -357,6 +358,35 @@ impl ClaudeCode {
     match key {
       Some(key) => self.show_chat(&key),
       None => self.new_chat(),
+    }
+  }
+
+  /// Puts away chats whose tabs went without closing: the workbench
+  /// switched to another folder, which put the folder's tabs away (Flareite
+  /// ADR 0062). Their Claude Code ends, but each tab keeps its session in the
+  /// folder's storage, so it continues when the folder opens again.
+  fn put_away_chats(&mut self) {
+    let open: Vec<String> = layouts::tabs()
+      .into_iter()
+      .filter(|tab| tab.layout == CHAT)
+      .map(|tab| tab.key)
+      .collect();
+    let gone: Vec<String> = self
+      .chats
+      .keys()
+      .filter(|key| !open.contains(key))
+      .cloned()
+      .collect();
+    for key in &gone {
+      if let Some(mut chat) = self.chats.remove(key)
+        && let Some(process) = chat.process.take()
+      {
+        self.processes.remove(&process);
+        processes::kill(process);
+      }
+    }
+    if !gone.is_empty() {
+      self.update_status_item();
     }
   }
 
