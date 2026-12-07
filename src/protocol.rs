@@ -29,6 +29,9 @@ pub struct Start {
   pub resume: Option<String>,
   /// The user allowed Bypass permissions: the chat can switch to it.
   pub allow_bypass: bool,
+  /// Folders it may work in besides its own (`--add-dir`): a workspace's
+  /// other trusted folders.
+  pub add_dirs: Vec<String>,
 }
 
 /// The program's arguments for a chat.
@@ -62,6 +65,10 @@ pub fn arguments(start: &Start) -> Vec<String> {
   option("--resume", &start.resume);
   if start.allow_bypass {
     args.push("--allow-dangerously-skip-permissions".to_owned());
+  }
+  if !start.add_dirs.is_empty() {
+    args.push("--add-dir".to_owned());
+    args.extend(start.add_dirs.iter().cloned());
   }
   args
 }
@@ -227,8 +234,14 @@ mod tests {
       effort: None,
       resume: Some("abc".into()),
       allow_bypass: false,
+      add_dirs: vec!["/work/lib".into(), "/work/tools".into()],
     };
     let args = arguments(&start);
+    let dirs = args
+      .iter()
+      .position(|arg| arg == "--add-dir")
+      .expect("folders");
+    assert_eq!(args[dirs + 1..], ["/work/lib", "/work/tools"]);
     let after = |flag: &str| {
       args
         .iter()
