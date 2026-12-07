@@ -603,6 +603,14 @@ impl ClaudeCode {
       effort: chat.effort.clone(),
       resume: chat.session.clone(),
       allow_bypass,
+      // In a workspace, the other folders the user trusts (API 2.6); it
+      // works in the first.
+      add_dirs: workspace::folders()
+        .into_iter()
+        .skip(1)
+        .filter(|folder| folder.trusted)
+        .map(|folder| folder.path)
+        .collect(),
     };
     let mut env = Vec::new();
     if let Some(api_key) = api_key {
